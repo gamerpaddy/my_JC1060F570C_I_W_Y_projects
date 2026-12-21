@@ -22,6 +22,23 @@ screen with touch. The firmware is built with ESP-IDF v6.1 (preview target).
 |---|---|
 | [hwtest](hwtest) | Hardware test console for the board (display, touch, audio, SD, Ethernet, USB, Wi-Fi) |
 | [lanspeed](lanspeed) | Ethernet throughput test, board firmware plus PC script |
+
+## Building
+
+Every firmware folder has a `build.ps1` (Windows) and a `build.sh` (Linux / macOS). Install
+[ESP-IDF v6.1](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32s31/get-started/index.html), then run the
+script in the project folder. Add the serial port to flash the board as well:
+
+```powershell
+.\build.ps1 COM5
+```
+
+```sh
+./build.sh /dev/ttyACM0
+```
+
+The PC side of `hwmonitor` needs `hwmonitor/cputemp/build.ps1` for the CPU temperature (Visual Studio C++ tools).
+
 ## Board documents
 
 * [JC1060F570C.mxref](JC1060F570C.mxref): pinout and hardware reference

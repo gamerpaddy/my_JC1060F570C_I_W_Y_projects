@@ -1,0 +1,2 @@
+# keep files byte for byte: the component manager checks hashes, and .sh files need LF
+* -text
