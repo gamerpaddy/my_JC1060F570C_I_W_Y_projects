@@ -134,9 +134,12 @@ static void draw_top(bool full, bool slow)
             gfx_text_c(x + 51, 11, &F_M, TAB_NAME[i], i == (int)s_page ? C_TEXT : C_DIM);
             ui_hot(x, 0, 106, 52, ID_TAB + i);
         }
-        gfx_round(938, 21, 11, 11, 5, s_online ? C_GREEN : C_RED);
+        gfx_round(942, 12, 11, 11, 5, s_online ? C_GREEN : C_RED);
     }
-    if (slow && d->valid) field(954, 11, 60, &F_M, d->clock, s_online ? C_TEXT : C_DIM, C_BAR, RIGHT);
+    if (slow && d->valid) {                             /* clock with the date under it, both from the PC */
+        field(958, 1, 58, &F_M, d->clock, s_online ? C_TEXT : C_DIM, C_BAR, RIGHT);
+        field(930, 27, 86, &F_S, d->date, C_DIM, C_BAR, RIGHT);
+    }
 }
 
 /* ---- overview ---- */
