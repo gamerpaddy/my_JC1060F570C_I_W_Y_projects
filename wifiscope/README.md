@@ -31,10 +31,14 @@ Tap a network or device for details. **Connect** joins it (password keyboard if 
 
 ## Build and flash
 
-ESP-IDF v6.1, target `esp32s31` (preview).
+ESP-IDF v6.1 (`esp32s31` preview target).
 
-    powershell -File flash.ps1          # build and flash COM59
-    powershell -File flash.ps1 none     # build only
+```powershell
+.\build.ps1          # build
+.\build.ps1 COM5     # build and flash
+```
+
+On Linux / macOS use `./build.sh`, with the serial port (for example `/dev/ttyACM0`) to flash.
 
 USB serial commands: `view 0..3`, `chan 1..13`, `tap X Y`, `drag DX DY`, `zoom PERCENT`, `aps`, `devs`,
 `stats`, `join SSID` (saved password only), `leave`, `shot`. `tools/shot.py` saves screenshots,

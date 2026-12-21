@@ -46,13 +46,14 @@ HWiNFO64 with "Shared Memory Support" enabled works too. With neither, the tempe
 
 ## Build and flash
 
-```
-powershell -File flash.ps1            # build and flash, default port COM59
-powershell -File flash.ps1 none       # build only
+ESP-IDF v6.1 (`esp32s31` preview target).
+
+```powershell
+.\build.ps1          # build
+.\build.ps1 COM5     # build and flash
 ```
 
-ESP-IDF v6.1 with the `esp32s31` preview target; `flash.ps1` takes the environment from
-`../thermalview/idf-env.ps1`.
+On Linux / macOS use `./build.sh`, with the serial port (for example `/dev/ttyACM0`) to flash.
 
 ## Debugging
 
