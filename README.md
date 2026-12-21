@@ -23,6 +23,7 @@ screen with touch. The firmware is built with ESP-IDF v6.1 (preview target).
 | [hwtest](hwtest) | Hardware test console for the board (display, touch, audio, SD, Ethernet, USB, Wi-Fi) |
 | [lanspeed](lanspeed) | Ethernet throughput test, board firmware plus PC script |
 
+
 ## Building
 
 Every firmware folder has a `build.ps1` (Windows) and a `build.sh` (Linux / macOS). Install
@@ -44,3 +45,8 @@ The PC side of `hwmonitor` needs `hwmonitor/cputemp/build.ps1` for the CPU tempe
 * [JC1060F570C.mxref](JC1060F570C.mxref): pinout and hardware reference
 * [JC1060F570C-howto.mxref](JC1060F570C-howto.mxref): working recipes and pitfalls
 * [JC1060F570C_I_W_Y](JC1060F570C_I_W_Y): the manufacturer's manuals, schematic and drawing
+
+
+
+hwmonitor:
+<img width="1600" height="900" alt="grafik" src="https://github.com/user-attachments/assets/4acc200a-2f78-4ccf-9f2f-4ae4cfa56ed3" />
