@@ -3,25 +3,27 @@
 Projects for the JC1060F570C_I_W_Y touch display board: ESP32-S31 (16 MB flash, 16 MB PSRAM), 7" 1024x600 RGB
 screen with touch. The firmware is built with ESP-IDF v6.1 (preview target).
 
-This repository currently holds only this list. The source code has not been uploaded yet.
-
 ## Projects
 
-| Project | What it does | State (December 2026) |
-|---|---|---|
-| `screenstream` | Shows a PC monitor on the board over Ethernet or Wi-Fi; touch works as the mouse | Streaming, tap and drag confirmed; long-press and two-finger scroll not yet confirmed on the screen |
-| `hwmonitor` | PC hardware monitor: CPU, GPU, RAM, disks, network, processes and USB devices | Working over Ethernet and Wi-Fi; finger touch not tested |
-| `netmap` | Live 3D picture of the home network, using the FRITZ!Box packet capture | Working |
-| `wifiscope` | 3D Wi-Fi monitor using the board's own radio (2.4 GHz only) | Working; pinch zoom not tried |
-| `zigsocket` | Zigbee coordinator for smart sockets, with Wi-Fi setup and IP camera tabs | Zigbee pairing and camera view not tested on hardware |
-| `sdrplay` | Touch SDR receiver for the SDRplay RSP1 with spectrum, waterfall and audio | The RSP1 streams; screen and audio not verified |
-| `thermalview` | Viewer for a USB thermal camera with false colors, SD card saving and a web page | Running |
-| `camview` | Network viewer for a Dali IP thermal camera (raw stream) | Running |
+| Project | What it does |
+|---|---|
+| [screenstream](screenstream) | Shows a PC monitor on the board over Ethernet or Wi-Fi; touch works as the mouse |
+| [hwmonitor](hwmonitor) | PC hardware monitor: CPU, GPU, RAM, disks, network, processes and USB devices |
+| [netmap](netmap) | Live 3D picture of the home network, using the FRITZ!Box packet capture |
+| [wifiscope](wifiscope) | 3D Wi-Fi monitor using the board's own radio (2.4 GHz only) |
+| [zigsocket](zigsocket) | Zigbee coordinator for smart sockets, with Wi-Fi setup and IP camera tabs |
+| [sdrplay](sdrplay) | Touch SDR receiver for the SDRplay RSP1 with spectrum, waterfall and audio |
+| [thermalview](thermalview) | Viewer for a [USB thermal camera](https://github.com/gamerpaddy/esp32p4-uvc-framegrabber) with false colors, SD card saving and a web page |
+| [camview](camview) | Network viewer for a Dali IP thermal camera (raw stream) |
 
 ## Tools and tests
 
 | Folder | What it does |
 |---|---|
-| `hwtest` | Hardware test console for the board (display, touch, audio, SD, Ethernet, USB, Wi-Fi) |
-| `lanspeed` | Ethernet throughput test, board firmware plus PC script |
-| `lancam` | PC viewer for the IP thermal camera |
+| [hwtest](hwtest) | Hardware test console for the board (display, touch, audio, SD, Ethernet, USB, Wi-Fi) |
+| [lanspeed](lanspeed) | Ethernet throughput test, board firmware plus PC script |
+## Board documents
+
+* [JC1060F570C.mxref](JC1060F570C.mxref): pinout and hardware reference
+* [JC1060F570C-howto.mxref](JC1060F570C-howto.mxref): working recipes and pitfalls
+* [JC1060F570C_I_W_Y](JC1060F570C_I_W_Y): the manufacturer's manuals, schematic and drawing

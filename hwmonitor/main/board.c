@@ -1,0 +1,168 @@
+/* Init sequences copied from hwtest / zigsocket (hardware-verified). */
+#include <string.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "esp_log.h"
+#include "driver/gpio.h"
+#include "driver/i2c_master.h"
+#include "driver/ledc.h"
+#include "esp_lcd_panel_ops.h"
+#include "esp_lcd_panel_rgb.h"
+#include "board.h"
+
+static const char *TAG = "board";
+
+#define PIN_I2C_SDA   2
+#define PIN_I2C_SCL   3
+#define PIN_BL        52
+#define PIN_TOUCH_RST 60
+
+static i2c_master_bus_handle_t g_i2c;
+static i2c_master_dev_handle_t g_gt;
+static esp_lcd_panel_handle_t g_panel;
+#define NFB 3                          /* drawing never has to wait for the panel to release the previous frame */
+static uint16_t *g_fb[NFB];
+static int g_back = 1;
+static volatile uint32_t g_vsync;
+static uint32_t g_flip_vsync, g_prev_flip_vsync;
+
+static bool on_vsync(esp_lcd_panel_handle_t p, const esp_lcd_rgb_panel_event_data_t *e, void *ctx)
+{
+    g_vsync++;
+    return false;
+}
+
+void board_backlight(int pct)
+{
+    static bool init;
+    if (!init) {
+        ledc_timer_config_t t = { .speed_mode = LEDC_LOW_SPEED_MODE, .duty_resolution = LEDC_TIMER_10_BIT, .timer_num = LEDC_TIMER_1,
+                                  .freq_hz = 20000, .clk_cfg = LEDC_AUTO_CLK };
+        ledc_timer_config(&t);
+        ledc_channel_config_t c = { .gpio_num = PIN_BL, .speed_mode = LEDC_LOW_SPEED_MODE, .channel = LEDC_CHANNEL_1,
+                                    .timer_sel = LEDC_TIMER_1, .duty = 0, .hpoint = 0 };
+        ledc_channel_config(&c);
+        init = true;
+    }
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1, pct * 1023 / 100);
+    ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1);
+}
+
+static esp_err_t lcd_init(void)
+{
+    esp_lcd_rgb_panel_config_t cfg = {
+        .clk_src = LCD_CLK_SRC_DEFAULT,
+        .timings = {
+            .pclk_hz = 34000000, .h_res = LCD_W, .v_res = LCD_H,
+            .hsync_pulse_width = 24, .hsync_back_porch = 160, .hsync_front_porch = 136,
+            .vsync_pulse_width = 1, .vsync_back_porch = 23, .vsync_front_porch = 11,
+            .flags = { .pclk_active_neg = 1 },
+        },
+        .data_width = 16, .in_color_format = LCD_COLOR_FMT_RGB565, .out_color_format = LCD_COLOR_FMT_RGB565,
+        .num_fbs = NFB, .bounce_buffer_size_px = 0,
+        .hsync_gpio_num = 44, .vsync_gpio_num = 45, .de_gpio_num = 43, .pclk_gpio_num = 40, .disp_gpio_num = -1,
+        .data_gpio_nums = { 36, 37, 38, 39, 46, 7, 35, 48, 49, 50, 51, 4, 5, 0, 1, 6 },
+        .flags = { .fb_in_psram = 1 },
+    };
+    esp_err_t e = esp_lcd_new_rgb_panel(&cfg, &g_panel);
+    if (e != ESP_OK) return e;
+    esp_lcd_rgb_panel_event_callbacks_t cb = { .on_vsync = on_vsync };
+    esp_lcd_rgb_panel_register_event_callbacks(g_panel, &cb, NULL);
+    esp_lcd_panel_reset(g_panel);
+    esp_lcd_panel_init(g_panel);
+    void *f[NFB] = { 0 };
+    esp_lcd_rgb_panel_get_frame_buffer(g_panel, NFB, &f[0], &f[1], &f[2]);
+    for (int i = NFB - 1; i >= 0; i--) {
+        g_fb[i] = f[i];
+        if (!g_fb[i]) return ESP_FAIL;
+        memset(g_fb[i], 0, (size_t)LCD_W * LCD_H * 2);
+        esp_lcd_panel_draw_bitmap(g_panel, 0, 0, LCD_W, LCD_H, g_fb[i]);
+    }
+    return ESP_OK;
+}
+
+uint16_t *board_back(void)
+{
+    /* the next buffer left the screen with the flip before last: one vsync after that flip it is free */
+    if ((int32_t)(g_vsync - (g_prev_flip_vsync + 1)) < 0) {
+        for (int t = 0; t < 100 && (int32_t)(g_vsync - (g_prev_flip_vsync + 1)) < 0; t++) vTaskDelay(1);
+        vTaskDelay(1);
+    }
+    return g_fb[g_back];
+}
+
+const uint16_t *board_front(void) { return g_fb[(g_back + NFB - 1) % NFB]; }
+
+void board_flip(void)
+{
+    g_prev_flip_vsync = g_flip_vsync;
+    g_flip_vsync = g_vsync;
+    esp_lcd_panel_draw_bitmap(g_panel, 0, 0, LCD_W, LCD_H, g_fb[g_back]);
+    g_back = (g_back + 1) % NFB;
+}
+
+/* ---- touch GT911 ---- */
+static esp_err_t gt_rd(uint16_t reg, uint8_t *buf, size_t n)
+{
+    uint8_t r[2] = { reg >> 8, reg & 0xFF };
+    return i2c_master_transmit_receive(g_gt, r, 2, buf, n, 100);
+}
+
+static esp_err_t touch_init(void)
+{
+    for (int attempt = 0; attempt < 2; attempt++) {
+        uint8_t a = 0;
+        if (i2c_master_probe(g_i2c, 0x5D, 50) == ESP_OK) a = 0x5D;
+        else if (i2c_master_probe(g_i2c, 0x14, 50) == ESP_OK) a = 0x14;
+        if (a) {
+            i2c_device_config_t d = { .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = a, .scl_speed_hz = 400000 };
+            return i2c_master_bus_add_device(g_i2c, &d, &g_gt);
+        }
+        gpio_config_t io = { .pin_bit_mask = 1ULL << PIN_TOUCH_RST, .mode = GPIO_MODE_OUTPUT };
+        gpio_config(&io);
+        gpio_set_level(PIN_TOUCH_RST, 0); vTaskDelay(pdMS_TO_TICKS(10));
+        gpio_set_level(PIN_TOUCH_RST, 1); vTaskDelay(pdMS_TO_TICKS(60));
+    }
+    return ESP_ERR_NOT_FOUND;
+}
+
+bool board_touch(int *x, int *y)
+{
+    static bool down;
+    static int lx, ly;
+    if (g_gt) {
+        uint8_t st = 0;
+        if (gt_rd(0x814E, &st, 1) == ESP_OK && (st & 0x80)) {
+            int n = st & 0x0F;
+            if (n > 0 && n <= 5) {
+                uint8_t p[8];
+                if (gt_rd(0x814F, p, 8) == ESP_OK) {
+                    lx = p[1] | (p[2] << 8);
+                    ly = p[3] | (p[4] << 8);
+                    down = true;
+                }
+            } else {
+                down = false;
+            }
+            uint8_t clr[3] = { 0x81, 0x4E, 0 };         /* must be cleared after every read */
+            i2c_master_transmit(g_gt, clr, 3, 100);
+        }
+    }
+    *x = lx; *y = ly;
+    return down;
+}
+
+esp_err_t board_init(void)
+{
+    i2c_master_bus_config_t bc = {
+        .i2c_port = I2C_NUM_0, .sda_io_num = PIN_I2C_SDA, .scl_io_num = PIN_I2C_SCL,
+        .clk_source = I2C_CLK_SRC_DEFAULT, .glitch_ignore_cnt = 7, .flags.enable_internal_pullup = true,
+    };
+    esp_err_t e = i2c_new_master_bus(&bc, &g_i2c);
+    if (e != ESP_OK) { ESP_LOGE(TAG, "i2c: %s", esp_err_to_name(e)); return e; }
+    if ((e = lcd_init()) != ESP_OK) { ESP_LOGE(TAG, "lcd: %s", esp_err_to_name(e)); return e; }
+    if ((e = touch_init()) != ESP_OK) ESP_LOGW(TAG, "touch: %s", esp_err_to_name(e));
+    return ESP_OK;
+}
